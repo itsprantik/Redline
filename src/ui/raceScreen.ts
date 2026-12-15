@@ -5,6 +5,7 @@ import { Race, type RaceEvent } from '../game/race';
 import { gearFor, MAX_KMH, rpmFor } from '../game/physics';
 import { Scene } from '../render/scene';
 import { audio } from '../audio';
+import { crazyGamesGameplayStart, crazyGamesGameplayStop, requestCrazyGamesMidgameAd } from '../crazygames';
 import { TYRES } from '../data/liveries';
 import { recordResult } from '../storage';
 import { h, setText } from './dom';
@@ -36,6 +37,7 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
   const found: string[] = [];
   let finished = false;
   let leaving = false;
+  let gameplayActive = true;
   let raf = 0;
   let last = performance.now();
   let lastTick = 0;
@@ -102,6 +104,13 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
   };
 
   const race = new Race(config, passage, onEvent);
+  crazyGamesGameplayStart();
+
+  function stopGameplay(): void {
+    if (!gameplayActive) return;
+    gameplayActive = false;
+    crazyGamesGameplayStop();
+  }
 
   /* --- DOM --- */
   const lampEls = Array.from({ length: 5 }, () => h('span', { class: 'lamp' }));
@@ -219,6 +228,7 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
   function leave(go: () => void): void {
     if (leaving) return;
     leaving = true;
+    stopGameplay();
     go();
   }
 
@@ -234,6 +244,8 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
       r.eggsFound = [...found];
       const { newBestWpm } = recordResult(r);
       leaving = true;
+      stopGameplay();
+      requestCrazyGamesMidgameAd();
       nav.results(r, newBestWpm);
     }, 1900);
   }
@@ -351,6 +363,7 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       audio.stopEngine();
+      stopGameplay();
     },
   };
 }

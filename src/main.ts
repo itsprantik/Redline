@@ -1,5 +1,6 @@
 import './style.css';
 import type { Nav, Screen } from './types';
+import { initCrazyGames } from './crazygames';
 import { attachSecrets } from './ui/eggs';
 import { garageScreen, menuScreen, resultsScreen, setupScreen, statsScreen } from './ui/screens';
 import { raceScreen } from './ui/raceScreen';
@@ -31,4 +32,5 @@ const nav: Nav = {
 };
 
 preloadAssets();
-nav.home(); 
+nav.home();
+void initCrazyGames();
