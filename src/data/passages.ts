@@ -87,14 +87,51 @@ function shuffle<T>(input: readonly T[]): T[] {
 
 const wordCount = (s: string): number => s.trim().split(/\s+/).length;
 
+/* ---------- Markov chain: new sentences learnt from SENTENCES ---------- */
+
+/** Maps one word, or a pair of words, to every word seen after it. */
+const chain = new Map<string, string[]>();
+const starts: string[] = [];
+
+function learn(key: string, next: string): void {
+  const list = chain.get(key);
+  if (list) list.push(next);
+  else chain.set(key, [next]);
+}
+
+for (const sentence of SENTENCES) {
+  const w = sentence.split(' ');
+  starts.push(w[0]);
+  for (let i = 0; i + 1 < w.length; i++) {
+    learn(w[i], w[i + 1]);
+    if (i > 0) learn(`${w[i - 1]} ${w[i]}`, w[i + 1]);
+  }
+}
+
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+function generateSentence(): string {
+  for (;;) {
+    const out = [pick(starts)];
+    while (!out[out.length - 1].endsWith('.') && out.length <= 22) {
+      // Mostly follow the last two words; sometimes only the last one, so sentences cross over.
+      const pair = out.length > 1 && Math.random() < 0.7 ? chain.get(out.slice(-2).join(' ')) : undefined;
+      out.push(pick(pair ?? chain.get(out[out.length - 1])!));
+    }
+    const text = out.join(' ');
+    // Reject run-ons, fragments and straight copies of the source.
+    if (out.length >= 8 && text.endsWith('.') && !SENTENCES.some((x) => x.includes(text))) return text;
+  }
+}
+
 function buildProse(length: LengthKey): Passage {
   const target = TARGET_WORDS[length];
   const out: string[] = [];
   let count = 0;
-  for (const s of shuffle(SENTENCES)) {
-    if (count >= target) break;
-    out.push(s);
-    count += wordCount(s);
+  while (count < target) {
+    const sentence = generateSentence();
+    out.push(sentence);
+    count += wordCount(sentence);
   }
   return { text: out.join(' '), segments: [] };
 }

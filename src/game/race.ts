@@ -15,6 +15,8 @@ export interface Car {
   drs: boolean;
   /** 0..1, decays after a locked-up brake. */
   brake: number;
+  /** Seconds left in a crash, 0 when driving. */
+  spin: number;
   isPlayer: boolean;
   chars: number;
   progress: number;
@@ -30,6 +32,7 @@ export type RaceEvent =
   | { type: 'lights'; lit: number }
   | { type: 'go' }
   | { type: 'jumpstart' }
+  | { type: 'crash' }
   | { type: 'ok' }
   | { type: 'error' }
   | { type: 'overtake'; passed: string }
@@ -52,6 +55,9 @@ const DRS_BOOST = 1.04;
 
 const POINTS = [25, 18, 15, 12];
 const LIGHT_GAP = 0.8;
+/** Every this many wrong keys the car crashes. */
+export const CRASH_AT = 15;
+export const CRASH_SECONDS = 3;
 
 export class Race {
   phase: 'countdown' | 'racing' | 'finished' = 'countdown';
@@ -97,6 +103,7 @@ export class Race {
       tyre: config.tyre,
       drs: false,
       brake: 0,
+      spin: 0,
       isPlayer: true,
       chars: 0,
       progress: 0,
@@ -119,6 +126,7 @@ export class Race {
           tyre: TYRE_LIST[Math.floor(Math.random() * 3)],
           drs: false,
           brake: 0,
+      spin: 0,
           isPlayer: false,
           chars: 0,
           progress: 0,
@@ -160,7 +168,10 @@ export class Race {
     }
     this.raceTime += dt;
     this.moveAi(dt);
-    if (this.phase === 'racing') {
+    if (this.player.spin > 0) {
+      this.player.spin = Math.max(0, this.player.spin - dt);
+      this.speed.speed = 0;
+    } else if (this.phase === 'racing') {
       this.wpm = this.session.rollingWpm(this.raceTime * 1000);
       const wet = this.config.weather === 'wet' ? 0.97 : 1;
       const boost = this.drsOn ? DRS_BOOST : 1;
@@ -196,6 +207,12 @@ export class Race {
       this.player.brake = 1;
       this.setDrs(false);
       this.emit({ type: 'error' });
+      if (this.session.errors % CRASH_AT === 0) {
+        this.player.spin = CRASH_SECONDS;
+        this.lockedUntil = this.raceTime + CRASH_SECONDS;
+        this.speed.speed = 0;
+        this.emit({ type: 'crash' });
+      }
       if (this.session.recentErrors(nowMs) >= 4) this.fire('tyres');
       if (this.config.mode === 'competition' && this.position === 1 && this.raceTime > 3) this.fire('kimi');
       return;

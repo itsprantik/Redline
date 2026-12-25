@@ -56,4 +56,6 @@ All thngs are mentioned along with the gamemode and other things
 
 ## Creator
 
-Created by [@itsprantik]
+Created by [@itsprantik](https://github.com/itsprantik).
+
+You know the rest

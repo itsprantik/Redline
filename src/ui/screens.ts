@@ -190,7 +190,7 @@ export function setupScreen(nav: Nav, mode: Mode): Screen {
   if (cfg.style === 'radio' && !unlocked) cfg.style = 'prose';
 
   const styles: Option<TextStyle>[] = [
-    { value: 'prose', label: 'Racing prose', sub: 'Full sentences' },
+    { value: 'prose', label: 'Racing prose', sub: 'Auto-generated' },
     { value: 'words', label: 'Race words', sub: 'Random terms' },
     {
       value: 'radio',

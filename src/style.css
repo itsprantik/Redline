@@ -203,6 +203,7 @@ button { font: inherit; color: inherit; }
   z-index: 20;
 }
 .banner.show { opacity: 1; transform: scale(1); transition: opacity 0.15s, transform 0.2s; color: var(--green); }
+.banner.show.crash { color: var(--red-hot); }
 .banner.flag { color: #fff; background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 28px 28px; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.8)); }
 .scene-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #000; }
 canvas.scene { display: block; width: 100%; }
@@ -238,7 +239,9 @@ canvas.scene { display: block; width: 100%; }
 .ch.cur { color: #fff; background: rgba(232, 19, 43, 0.35); border-bottom: 2px solid var(--red-hot); border-radius: 2px; animation: blink 1s steps(2) infinite; }
 .ch.err { background: rgba(255, 59, 78, 0.55); color: #fff; border-radius: 2px; }
 .type-hint { color: var(--muted); font-size: 14px; min-height: 1.4em; }
-.ghost-input { position: absolute; left: -9999px; opacity: 0; width: 1px; height: 1px; }
+.typewrap { position: relative; }
+/* Invisible, but on top of the text: the browser never has to scroll to reach it. 16px stops iOS zooming. */
+.ghost-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; }
 
 /* ---------- overlays ---------- */
 .overlay-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
@@ -361,3 +364,39 @@ body.shake { animation: shake 0.65s; }
 }
 
 .logo-img { display: block; height: clamp(40px, 9vw, 64px); width: auto; max-width: 100%; }
+/* ---------- 3D motion ---------- */
+.race canvas.scene { height: 340px; }
+.menu-grid { perspective: 900px; }
+.menu-card { transform-style: preserve-3d; animation: flip-in 0.6s ease-out backwards; transition: transform 0.25s, border-color 0.15s, box-shadow 0.25s; }
+.menu-card:nth-child(2) { animation-delay: 0.08s; }
+.menu-card:nth-child(3) { animation-delay: 0.16s; }
+.menu-card:nth-child(4) { animation-delay: 0.24s; }
+.menu-card:hover, .menu-card:active { transform: rotateX(7deg) rotateY(-6deg) translateZ(24px); box-shadow: 0 18px 30px rgba(0, 0, 0, 0.5); }
+.menu-title { transform: translateZ(30px); }
+.logo { animation: swing-in 0.7s ease-out backwards; }
+.hero, .preview, .panel { animation: rise-3d 0.5s ease-out backwards; }
+.seg-btn:active, .btn:active { transform: perspective(400px) translateZ(-14px); }
+@keyframes flip-in { from { opacity: 0; transform: rotateX(-70deg) translateY(30px); } }
+@keyframes swing-in { from { opacity: 0; transform: perspective(600px) rotateY(-60deg); } }
+@keyframes rise-3d { from { opacity: 0; transform: perspective(900px) rotateX(12deg) translateY(24px); } }
+
+/* ---------- phone race: everything stays above the keyboard ---------- */
+@media (max-width: 640px), (pointer: coarse) {
+  .race { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); padding: 6px 8px; gap: 6px; overflow: hidden; }
+  .race .scene-wrap { flex: 1 1 0; min-height: 70px; }
+  .race canvas.scene { height: 100%; }
+  .race .lamp { width: 12px; height: 12px; }
+  .race .lights { padding: 5px 10px; }
+  .race .hud { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+  .race .hud-cell { padding: 3px 0; }
+  .race .hud-val { font-size: 15px; }
+  .race .hud-label { font-size: 8px; letter-spacing: 0; }
+  .race .tyre-badge { width: 17px; height: 17px; border-width: 3px; font-size: 8px; }
+  .race .drs-val { font-size: 13px; }
+  .race .shift, .race .tower { display: none; }
+  .race .typebox { font-size: 18px; line-height: 1.6; height: calc(1.6em * 3 + 16px); padding: 8px 10px; }
+  .race .type-hint { font-size: 12px; text-align: center; min-height: 0; }
+  .race .type-hint:empty { display: none; }
+  .radio { top: 52px; padding: 8px 10px; }
+  .radio-ctx { display: none; }
+}

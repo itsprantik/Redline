@@ -118,6 +118,9 @@ class AudioEngine {
   error(): void {
     this.blip(140, 0.16, 'sawtooth', 0.08, 70);
   }
+  crash(): void {
+    this.blip(110, 0.9, 'sawtooth', 0.2, 30);
+  }
   light(): void {
     this.blip(660, 0.12, 'sine', 0.08);
   }
@@ -133,4 +136,4 @@ class AudioEngine {
   }
 }
 
-export const audio = new AudioEngine();  
+export const audio = new AudioEngine();

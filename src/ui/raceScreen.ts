@@ -1,9 +1,9 @@
 import type { Nav, RaceConfig, Screen } from '../types';
 import { buildPassage } from '../data/passages';
 import { getEgg } from '../data/radio';
-import { Race, type RaceEvent } from '../game/race';
+import { CRASH_AT, Race, type RaceEvent } from '../game/race';
 import { gearFor, MAX_KMH, rpmFor } from '../game/physics';
-import { Scene } from '../render/scene';
+import { Scene3D } from '../render/scene3d';
 import { audio } from '../audio';
 import { crazyGamesGameplayStart, crazyGamesGameplayStop, requestCrazyGamesMidgameAd } from '../crazygames';
 import { TYRES } from '../data/liveries';
@@ -74,6 +74,12 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
         audio.error();
         flash();
         break;
+      case 'crash':
+        audio.crash();
+        banner.textContent = 'CRASH!';
+        banner.classList.add('show', 'crash');
+        window.setTimeout(() => banner.classList.remove('show', 'crash'), 1500);
+        break;
       case 'drs':
         drsCell.classList.toggle('on', e.on);
         if (e.on) toast('DRS open: keep the streak alive');
@@ -123,6 +129,7 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
   const vWpm = h('div', { class: 'hud-val' }, '0');
   const vAcc = h('div', { class: 'hud-val' }, '100%');
   const vPos = h('div', { class: 'hud-val' }, 'P1');
+  const vDmg = h('div', { class: 'hud-val' }, `0/${CRASH_AT}`);
   const hudCell = (label: string, val: HTMLElement) => h('div', { class: 'hud-cell' }, val, h('div', { class: 'hud-label' }, label));
 
   const drsCell = h('div', { class: 'hud-cell drs-cell' }, h('div', { class: 'hud-val drs-val' }, 'DRS'), h('div', { class: 'hud-label' }, 'FLAP'));
@@ -141,6 +148,7 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
     hudCell('GEAR', vGear),
     hudCell('WPM', vWpm),
     hudCell('ACC', vAcc),
+    hudCell('DAMAGE', vDmg),
     config.mode === 'competition' ? hudCell('POS', vPos) : null,
     tyreCell,
     drsCell,
@@ -174,13 +182,15 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
   const spans = buildChars(passage.text, textBox);
   spans[0]?.classList.add('cur');
   const prog = h('div', { class: 'prog-fill' });
-  const hint = h('div', { class: 'type-hint' }, 'Wait for the lights to go out, then start typing. Wrong keys lock your brakes.');
+  const hint = h('div', { class: 'type-hint' }, 'Tap the text to open the keyboard. Type when the lights go out.');
 
   const mobileInput = h('input', {
     class: 'ghost-input',
     type: 'text',
     autocomplete: 'off',
     autocapitalize: 'off',
+    autocorrect: 'off',
+    enterkeyhint: 'go',
     spellcheck: false,
     'aria-label': 'Type here',
   }) as HTMLInputElement;
@@ -201,12 +211,11 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
     rpm,
     config.mode === 'competition' ? tower : null,
     h('div', { class: 'prog' }, prog),
-    textBox,
+    h('div', { class: 'typewrap' }, textBox, mobileInput),
     hint,
-    mobileInput,
   );
 
-  const scene = new Scene(canvas, race.cars.length, config.venue, config.weather);
+  const scene = new Scene3D(canvas, race.cars.length, config.venue, config.weather);
 
   function setLights(n: number): void {
     if (n === prevLit) return;
@@ -278,12 +287,22 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
     updateText();
   });
   const focusInput = (): void => mobileInput.focus({ preventScroll: true });
-  textBox.addEventListener('pointerdown', focusInput);
   window.setTimeout(focusInput, 50);
 
   const onResize = (): void => scene.resize();
   window.addEventListener('resize', onResize);
   window.setTimeout(onResize, 0);
+
+  // On phones the race screen is pinned to the area above the keyboard.
+  const viewport = window.visualViewport;
+  const fit = (): void => {
+    if (!viewport) return;
+    el.style.setProperty('--vvh', `${viewport.height}px`);
+    el.style.setProperty('--vvt', `${viewport.offsetTop}px`);
+  };
+  viewport?.addEventListener('resize', fit);
+  viewport?.addEventListener('scroll', fit);
+  fit();
 
     function updateText(): void {
     const pos = race.session.pos;
@@ -330,6 +349,7 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
     setText(vWpm, String(Math.round(race.phase === 'racing' ? race.wpm : race.session.avgWpm(race.raceTime * 1000))));
     setText(vAcc, `${Math.round(race.session.accuracy)}%`);
     setText(vPos, `P${race.position}`);
+    setText(vDmg, `${race.session.errors % CRASH_AT}/${CRASH_AT}`);
     const r = race.phase === 'countdown' ? 0.12 : rpmFor(sp);
     const lit = race.phase === 'countdown' ? 0 : Math.round(r * 15);
     for (let i = 0; i < leds.length; i++) leds[i].classList.toggle('on', i < lit);
@@ -362,6 +382,9 @@ export function raceScreen(nav: Nav, config: RaceConfig): Screen {
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      scene.dispose();
       audio.stopEngine();
       stopGameplay();
     },
