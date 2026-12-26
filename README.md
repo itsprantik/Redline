@@ -2,7 +2,7 @@
 
 I an ordinary lazy developer who wants to make out something of his time has created a game which many would have thought that runs in your browser. for those slow typers and those who want to flex their WPM . I created maybe not the first formula 1 inspired racing game but instead of control you have to type. Your typing speed is your car's speed. If you have some common knowledge then u can know how to pay and I guess your have some knowledge else you would not have been here in github. 
 
-The project is built with the help of TypeScript, Vite and the Canvas 2D. There is no runtime dependecies and game framework
+The project is built with the help of TypeScript, Vite and three js and webgl. There is no runtime dependecies and game framework
 
 Due to probability of copyright reason the teams, drivers, sponsores etc are all fictional/ made up. 
 
