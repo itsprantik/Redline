@@ -119,8 +119,9 @@ export function menuScreen(nav: Nav): Screen {
   const hero = new Showcase(
     heroCanvas,
     { livery: getLivery(last.livery), tyre: last.tyre, venue: last.venue, weather: last.weather },
-    236,
-    175,
+    300,
+    40,
+    true,
   );
   window.setTimeout(() => hero.start(), 0);
 
@@ -401,14 +402,48 @@ export function garageScreen(nav: Nav): Screen {
       ),
     );
   });
+  const last = loadConfig('practice');
+  const canvas = h('canvas', { class: 'preview-canvas', 'aria-label': 'Your car. Drag to turn it.' });
+  const bay = new Showcase(canvas, { livery: getLivery(last.livery), tyre: last.tyre, venue: last.venue, weather: 'dry' }, 340, 0, true);
+  window.setTimeout(() => bay.start(), 0);
+  const tag = h('div', { class: 'preview-tag' });
+  const swatches = h('div', { class: 'liveries', role: 'radiogroup', 'aria-label': 'Livery' });
+  const pick = (id: string): void => {
+    const lv = getLivery(id);
+    bay.set({ livery: lv });
+    tag.textContent = `${lv.team}  |  Car ${lv.number}`;
+    LIVERIES.forEach((x, i) => swatches.children[i].classList.toggle('on', x.id === id));
+  };
+  LIVERIES.forEach((lv) => {
+    swatches.append(
+      h(
+        'button',
+        {
+          class: 'livery',
+          role: 'radio',
+          title: lv.team,
+          'aria-label': lv.team,
+          onclick: () => {
+            for (const mode of ['practice', 'competition'] as const) saveConfig({ ...loadConfig(mode), livery: lv.id });
+            pick(lv.id);
+          },
+        },
+        h('span', { class: 'swatch', style: `background:linear-gradient(115deg, ${lv.primary} 0 55%, ${lv.secondary} 55% 80%, ${lv.accent} 80%)` }),
+      ),
+    );
+  });
+  pick(last.livery);
+
   const el = h(
     'main',
     { class: 'screen garage' },
     topBar(nav, 'Garage'),
+    h('div', { class: 'preview' }, canvas, tag),
+    swatches,
     h('p', { class: 'panel-lead center' }, `${found.length} of ${EGGS.length} found. Hints tell you how. Find ${RADIO_UNLOCK_AT} to unlock Team Radio mode.`),
     list,
   );
-  return { el };
+  return { el, dispose: () => bay.stop() };
 }
 
 /* ------------------------------------------------------------------ */

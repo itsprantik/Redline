@@ -5,6 +5,8 @@ import { attachSecrets } from './ui/eggs';
 import { garageScreen, menuScreen, resultsScreen, setupScreen, statsScreen } from './ui/screens';
 import { raceScreen } from './ui/raceScreen';
 import { preloadAssets } from './render/sprites';
+import { loadCar } from './render/car3d';
+import { attachTilt } from './ui/tilt';
 
 const app = document.getElementById('app');
 if (!app) throw new Error('Missing #app root');
@@ -32,5 +34,7 @@ const nav: Nav = {
 };
 
 preloadAssets();
+void loadCar().catch(() => {}); // buildCar reports the error
+attachTilt();
 nav.home();
 void initCrazyGames();

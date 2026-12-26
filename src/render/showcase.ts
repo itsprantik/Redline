@@ -3,6 +3,7 @@ import type { Livery, Tyre } from '../data/liveries';
 import type { VenueId, Weather } from '../data/venues';
 import { buildCar, disposeObject, type CarModel } from './car3d';
 import { THEME } from './scene3d';
+import { buildGarage } from './garage';
 
 export interface ShowcaseConfig {
   livery: Livery;
@@ -24,12 +25,18 @@ export class Showcase {
   private w = 0;
   private last = 0;
   private time = 0;
+  private yaw = 0.7;
+  /** Turn speed in radians per second; a flick raises it and it eases back. */
+  private spin = 0.5;
+  private drag: number | null = null;
+  private readonly pointer = { x: 0, y: 0 };
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private cfg: ShowcaseConfig,
     private readonly height: number,
     private readonly cruise = 170,
+    private readonly garage = false,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -53,7 +60,43 @@ export class Showcase {
       new THREE.PointsMaterial({ color: 0xc8dcff, size: 0.05 }),
     );
     this.scene.add(this.rain);
+
+    if (garage) {
+      this.scene.add(buildGarage());
+      this.renderer.shadowMap.enabled = true;
+      sun.castShadow = true;
+      sun.position.set(2, 9, 3);
+      disc.receiveShadow = true;
+    }
     this.apply();
+    this.listen();
+  }
+
+  private listen(): void {
+    const c = this.canvas;
+    c.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
+    c.style.cursor = 'grab';
+    c.addEventListener('pointerdown', (e) => {
+      this.drag = e.clientX;
+      this.spin = 0;
+      c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener('pointermove', (e) => {
+      const r = c.getBoundingClientRect();
+      this.pointer.x = (e.clientX - r.left) / r.width - 0.5;
+      this.pointer.y = (e.clientY - r.top) / r.height - 0.5;
+      if (this.drag === null) return;
+      const turn = (e.clientX - this.drag) * 0.012;
+      this.drag = e.clientX;
+      this.yaw += turn;
+      this.spin = turn * 30;
+    });
+    const release = (): void => {
+      this.drag = null;
+    };
+    c.addEventListener('pointerup', release);
+    c.addEventListener('pointercancel', release);
+    c.addEventListener('pointerleave', () => Object.assign(this.pointer, { x: 0, y: 0 }));
   }
 
   set(cfg: Partial<ShowcaseConfig>): void {
@@ -67,7 +110,7 @@ export class Showcase {
     const loop = (now: number): void => {
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
-      this.frame(still ? 0 : dt);
+      this.frame(dt, still);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -92,10 +135,14 @@ export class Showcase {
     const wet = this.cfg.weather === 'wet';
     this.scene.background = new THREE.Color(theme.sky).multiplyScalar(wet ? 0.35 : 0.55);
     this.floor.color.set(theme.road);
-    this.rain.visible = wet;
+    this.rain.visible = wet && !this.garage;
+    if (this.garage) {
+      this.scene.background = new THREE.Color(0x15171d);
+      this.floor.color.set(0x1b1d23);
+    }
   }
 
-  private frame(dt: number): void {
+  private frame(dt: number, still: boolean): void {
     const w = this.canvas.clientWidth;
     if (!w || !this.car) return;
     if (w !== this.w) {
@@ -104,12 +151,19 @@ export class Showcase {
       this.camera.aspect = w / this.height;
       this.camera.updateProjectionMatrix();
     }
+    if (this.drag === null) {
+      this.spin += ((still ? 0 : 0.5) - this.spin) * Math.min(1, dt * 2);
+      this.yaw += this.spin * dt;
+    }
+    if (still) dt = 0;
     this.time += dt;
-    this.stage.rotation.y = 0.7 + this.time * 0.6;
+    this.stage.rotation.y = this.yaw;
     for (const wheel of this.car.wheels) wheel.rotation.x -= this.cruise * dt * 0.03;
     this.car.flap.rotation.x = Math.sin(this.time) > 0.5 ? -1.2 : 0;
     this.rain.position.y = -((this.time * 14) % 2);
-    this.camera.position.set(0, 2.8 + Math.sin(this.time * 0.7) * 0.4, 8);
+    this.camera.position.x += (this.pointer.x * 2.5 - this.camera.position.x) * 0.08;
+    this.camera.position.y += (2.8 - this.pointer.y * 1.6 - this.camera.position.y) * 0.08;
+    this.camera.position.z = 8;
     this.camera.lookAt(0, 0.4, 0);
     this.renderer.render(this.scene, this.camera);
   }
